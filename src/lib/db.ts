@@ -468,6 +468,96 @@ export async function deleteBusinessAsync(businessId: string): Promise<boolean> 
   return deleted.length > 0;
 }
 
+export interface AdminBusinessSummary {
+  id: string;
+  slug: string;
+  shortCode: string;
+  nameEn: string;
+  templateId: TemplateId;
+  isPublished: boolean;
+  ownerName: string;
+  ownerEmail: string;
+  leadsCount: number;
+  createdAt: string;
+}
+
+export async function getAdminOverviewAsync(): Promise<{
+  totalUsers: number;
+  totalBusinesses: number;
+  publishedBusinesses: number;
+  totalLeads: number;
+  businesses: AdminBusinessSummary[];
+}> {
+  if (!isNeonConfigured()) {
+    const localBusinesses = localStore.listAllBusinesses();
+    const summaries: AdminBusinessSummary[] = localBusinesses.map((b) => ({
+      id: b.id,
+      slug: b.slug,
+      shortCode: b.shortCode,
+      nameEn: b.nameEn,
+      templateId: b.templateId,
+      isPublished: b.isPublished,
+      ownerName: "Demo Owner",
+      ownerEmail: b.email || "local-demo",
+      leadsCount: localStore.listEnquiries(b.id).length,
+      createdAt: b.createdAt,
+    }));
+    return {
+      totalUsers: 1,
+      totalBusinesses: summaries.length,
+      publishedBusinesses: summaries.filter((b) => b.isPublished).length,
+      totalLeads: summaries.reduce((acc, b) => acc + b.leadsCount, 0),
+      businesses: summaries,
+    };
+  }
+
+  const sql = getSql();
+  const [userCntRows, leadCntRows, bizRows] = await Promise.all([
+    sql`SELECT COUNT(*)::int AS cnt FROM public.users`,
+    sql`SELECT COUNT(*)::int AS cnt FROM public.enquiries`,
+    sql`
+      SELECT
+        b.id,
+        b.slug,
+        b.short_code,
+        b.name_en,
+        b.template_id,
+        b.is_published,
+        b.created_at,
+        u.name AS owner_name,
+        u.email AS owner_email,
+        (SELECT COUNT(*)::int FROM public.enquiries e WHERE e.business_id = b.id) AS leads_count
+      FROM public.businesses b
+      LEFT JOIN public.users u ON u.id = b.owner_id
+      ORDER BY b.created_at DESC
+    `,
+  ]);
+
+  const businesses: AdminBusinessSummary[] = bizRows.map((r) => {
+    const row = r as Record<string, unknown>;
+    return {
+      id: String(row.id),
+      slug: String(row.slug),
+      shortCode: String(row.short_code),
+      nameEn: String(row.name_en),
+      templateId: (row.template_id as TemplateId) || "clinic",
+      isPublished: Boolean(row.is_published),
+      ownerName: String(row.owner_name || "Owner"),
+      ownerEmail: String(row.owner_email || ""),
+      leadsCount: Number(row.leads_count || 0),
+      createdAt: String(row.created_at || ""),
+    };
+  });
+
+  return {
+    totalUsers: Number((userCntRows[0] as Record<string, unknown>)?.cnt || 0),
+    totalBusinesses: businesses.length,
+    publishedBusinesses: businesses.filter((b) => b.isPublished).length,
+    totalLeads: Number((leadCntRows[0] as Record<string, unknown>)?.cnt || 0),
+    businesses,
+  };
+}
+
 /**
  * Seeds the 3 Thrissur demo profiles into Neon Postgres for a signed-in owner.
  */

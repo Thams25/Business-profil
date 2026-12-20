@@ -26,6 +26,7 @@ export default async function DashboardLayout({
           businesses={businesses}
           activeBusinessId={activeBusinessId}
           userName={session.name || session.phone}
+          isAdmin={session.role === "admin"}
         />
       </Suspense>
       <div className="pb-20 lg:pl-64 lg:pb-8">{children}</div>

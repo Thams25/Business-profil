@@ -11,6 +11,7 @@ import {
   Plus,
   QrCode,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 import { SITE_CONFIG } from "@/config/site";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,15 @@ interface DashboardNavProps {
   businesses: BusinessProfile[];
   activeBusinessId: string;
   userName: string;
+  isAdmin?: boolean;
 }
 
-export function DashboardNav({ businesses, activeBusinessId, userName }: DashboardNavProps) {
+export function DashboardNav({
+  businesses,
+  activeBusinessId,
+  userName,
+  isAdmin = false,
+}: DashboardNavProps) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -113,6 +120,20 @@ export function DashboardNav({ businesses, activeBusinessId, userName }: Dashboa
               </Link>
             );
           })}
+          {isAdmin && (
+            <Link
+              href="/dashboard/admin"
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition",
+                pathname.startsWith("/dashboard/admin")
+                  ? "bg-amber-50 text-amber-800"
+                  : "text-amber-700 hover:bg-amber-50"
+              )}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              Admin Panel
+            </Link>
+          )}
           <Link
             href="/onboarding"
             className="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3.5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
@@ -123,7 +144,14 @@ export function DashboardNav({ businesses, activeBusinessId, userName }: Dashboa
         </nav>
 
         <div className="border-t border-slate-100 p-4">
-          <p className="truncate text-xs font-semibold text-slate-700">{userName}</p>
+          <div className="flex items-center gap-2">
+            <p className="truncate text-xs font-semibold text-slate-700">{userName}</p>
+            {isAdmin && (
+              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-amber-800">
+                Admin
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={handleLogout}
@@ -154,6 +182,15 @@ export function DashboardNav({ businesses, activeBusinessId, userName }: Dashboa
               </option>
             ))}
           </select>
+        )}
+        {isAdmin && (
+          <Link
+            href="/dashboard/admin"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800"
+            aria-label="Admin Panel"
+          >
+            <ShieldCheck className="h-4 w-4" />
+          </Link>
         )}
         <Link
           href="/onboarding"
