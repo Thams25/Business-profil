@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
+import { createEnquiryAsync, getBusinessByIdAsync } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/security";
-import { createEnquiry, getBusinessById } from "@/lib/store";
 import { buildWhatsappUrl } from "@/lib/utils";
 import { createEnquirySchema } from "@/lib/validation";
 
@@ -24,18 +24,16 @@ export async function POST(req: Request) {
       );
     }
 
-    // Honeypot triggered — silently pretend success without polluting DB
     if (parsed.data.website) {
       return NextResponse.json({ ok: true, id: "noop", whatsappUrl: "#" }, { status: 201 });
     }
 
-    const bundle = getBusinessById(parsed.data.businessId);
+    const bundle = await getBusinessByIdAsync(parsed.data.businessId);
     if (!bundle || !bundle.business.isPublished) {
       return NextResponse.json({ error: "Business profile not found" }, { status: 404 });
     }
 
-    // Store FIRST — never lose a customer lead even if downstream notifications fail
-    const enquiry = createEnquiry({
+    const enquiry = await createEnquiryAsync({
       businessId: parsed.data.businessId,
       customerName: parsed.data.customerName,
       customerPhone: parsed.data.customerPhone,

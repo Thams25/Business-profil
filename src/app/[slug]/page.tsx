@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProfileRenderer } from "@/components/ProfileRenderer";
 import { SITE_CONFIG } from "@/config/site";
-import { getBusinessBySlug, recordAnalyticsEvent } from "@/lib/store";
+import { getBusinessBySlugAsync, recordAnalyticsEventAsync } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -10,14 +10,17 @@ export async function generateMetadata(context: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await context.params;
-  const bundle = getBusinessBySlug(slug);
+  const bundle = await getBusinessBySlugAsync(slug);
   if (!bundle || !bundle.business.isPublished) {
     return { title: `Not Found — ${SITE_CONFIG.name}` };
   }
   const { business } = bundle;
   return {
     title: `${business.nameEn} | ${business.category || SITE_CONFIG.name}`,
-    description: business.taglineEn || business.aboutEn || `${business.nameEn} — Book, enquire, or pay via UPI.`,
+    description:
+      business.taglineEn ||
+      business.aboutEn ||
+      `${business.nameEn} — Book, enquire, or pay via UPI.`,
     openGraph: {
       title: business.nameEn,
       description: business.taglineEn || SITE_CONFIG.taglineEn,
@@ -32,16 +35,17 @@ export default async function PublicProfilePage(context: {
 }) {
   const { slug } = await context.params;
   const { src, lang } = await context.searchParams;
-  const bundle = getBusinessBySlug(slug);
+  const bundle = await getBusinessBySlugAsync(slug);
 
   if (!bundle || !bundle.business.isPublished) {
     notFound();
   }
 
   const source = src === "qr" ? "qr" : "web";
-  recordAnalyticsEvent(bundle.business.id, "page_view", source);
+  await recordAnalyticsEventAsync(bundle.business.id, "page_view", source).catch(() => {});
 
-  const initialLang = lang === "ml" ? "ml" : lang === "en" ? "en" : bundle.business.defaultLang;
+  const initialLang =
+    lang === "ml" ? "ml" : lang === "en" ? "en" : bundle.business.defaultLang;
 
   return (
     <div className="min-h-screen bg-slate-100">

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getBusinessByShortCode, recordAnalyticsEvent } from "@/lib/store";
+import { getBusinessByShortCodeAsync, recordAnalyticsEventAsync } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -12,18 +12,16 @@ export async function GET(
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  const business = getBusinessByShortCode(shortCode);
+  const business = await getBusinessByShortCodeAsync(shortCode);
   if (!business || !business.isPublished) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  // Validate slug before constructing redirect target
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(business.slug)) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 
-  // Immutable dynamic QR redirect: survives slug edits & template switches!
-  recordAnalyticsEvent(business.id, "qr_scan", "qr");
+  await recordAnalyticsEventAsync(business.id, "qr_scan", "qr");
   const target = new URL(`/${business.slug}?src=qr`, req.url);
   return NextResponse.redirect(target, { status: 302 });
 }

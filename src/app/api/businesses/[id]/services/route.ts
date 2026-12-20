@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getServerSession } from "@/lib/auth";
+import { getBusinessByIdAsync, replaceServicesAsync } from "@/lib/db";
 import { checkSameOrigin } from "@/lib/security";
-import { getBusinessById, replaceServices } from "@/lib/store";
 import { serviceInputSchema } from "@/lib/validation";
 
 const payloadSchema = z.object({
@@ -17,7 +17,7 @@ export async function PUT(
   if (csrf) return csrf;
   const { id } = await context.params;
   const session = await getServerSession();
-  const bundle = getBusinessById(id);
+  const bundle = await getBusinessByIdAsync(id);
   if (!bundle) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!session || (session.role !== "admin" && session.userId !== bundle.business.ownerId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -32,7 +32,7 @@ export async function PUT(
         { status: 400 }
       );
     }
-    const services = replaceServices(
+    const services = await replaceServicesAsync(
       id,
       parsed.data.services.map((s, idx) => ({
         ...s,
@@ -41,7 +41,10 @@ export async function PUT(
       }))
     );
     return NextResponse.json({ ok: true, services });
-  } catch {
-    return NextResponse.json({ error: "Could not save services" }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Could not save services" },
+      { status: 500 }
+    );
   }
 }

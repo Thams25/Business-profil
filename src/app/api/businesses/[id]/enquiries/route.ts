@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
-import { getBusinessById, listEnquiries } from "@/lib/store";
+import { getBusinessByIdAsync, listEnquiriesAsync } from "@/lib/db";
 
 export async function GET(
   _req: Request,
@@ -8,10 +8,10 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = await getServerSession();
-  const bundle = getBusinessById(id);
+  const bundle = await getBusinessByIdAsync(id);
   if (!bundle) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!session || (session.role !== "admin" && session.userId !== bundle.business.ownerId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ enquiries: listEnquiries(id) });
+  return NextResponse.json({ enquiries: await listEnquiriesAsync(id) });
 }

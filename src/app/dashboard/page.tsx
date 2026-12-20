@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { DashboardHomeClient } from "@/components/DashboardHomeClient";
+import { SeedDemosButton } from "@/components/SeedDemosButton";
 import { SITE_CONFIG } from "@/config/site";
 import { getServerSession } from "@/lib/auth";
-import { getBusinessMetrics, listOwnerBusinesses } from "@/lib/store";
+import { getBusinessMetricsAsync, listOwnerBusinessesAsync } from "@/lib/db";
+import { isNeonConfigured } from "@/lib/neon";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,7 @@ export default async function DashboardPage(context: {
 }) {
   const session = await getServerSession();
   const { business: bizParam } = await context.searchParams;
-  const businesses = session ? listOwnerBusinesses(session.userId, session.role) : [];
+  const businesses = session ? await listOwnerBusinessesAsync(session.userId, session.role) : [];
   const active = businesses.find((b) => b.id === bizParam) || businesses[0];
 
   if (!active) {
@@ -29,11 +31,12 @@ export default async function DashboardPage(context: {
           <Plus className="h-4 w-4" />
           Start Setup Wizard
         </Link>
+        {isNeonConfigured() && <SeedDemosButton />}
       </div>
     );
   }
 
-  const metrics = getBusinessMetrics(active.id);
+  const metrics = await getBusinessMetricsAsync(active.id);
   return (
     <DashboardHomeClient
       business={active}

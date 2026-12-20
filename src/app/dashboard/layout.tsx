@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { DashboardNav } from "@/components/DashboardNav";
 import { getServerSession } from "@/lib/auth";
-import { listOwnerBusinesses } from "@/lib/store";
+import { listOwnerBusinessesAsync } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ export default async function DashboardLayout({
     redirect("/login?next=/dashboard");
   }
 
-  const businesses = listOwnerBusinesses(session.userId, session.role);
+  const businesses = await listOwnerBusinessesAsync(session.userId, session.role);
   const activeBusinessId = businesses[0]?.id || "";
 
   return (

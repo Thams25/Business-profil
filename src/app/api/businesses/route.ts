@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
+import { createBusinessFromOnboardingAsync, listOwnerBusinessesAsync } from "@/lib/db";
 import { checkSameOrigin } from "@/lib/security";
-import { createBusinessFromOnboarding, listOwnerBusinesses } from "@/lib/store";
 import { onboardingSchema } from "@/lib/validation";
 
 const MAX_BUSINESSES_PER_OWNER = 5;
@@ -9,7 +9,7 @@ const MAX_BUSINESSES_PER_OWNER = 5;
 export async function GET() {
   const session = await getServerSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const businesses = listOwnerBusinesses(session.userId, session.role);
+  const businesses = await listOwnerBusinessesAsync(session.userId, session.role);
   return NextResponse.json({ businesses });
 }
 
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   if (session.role !== "admin") {
-    const existing = listOwnerBusinesses(session.userId, session.role);
+    const existing = await listOwnerBusinessesAsync(session.userId, session.role);
     if (existing.length >= MAX_BUSINESSES_PER_OWNER) {
       return NextResponse.json(
         { error: `Maximum ${MAX_BUSINESSES_PER_OWNER} profiles per owner account.` },
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const bundle = createBusinessFromOnboarding({
+    const bundle = await createBusinessFromOnboardingAsync({
       ownerId: session.userId,
       ...parsed.data,
     });

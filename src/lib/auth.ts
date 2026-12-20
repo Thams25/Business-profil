@@ -1,24 +1,21 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { isNeonConfigured } from "@/lib/neon";
 
 const SESSION_COOKIE = "lv_session";
-const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days (reduced from 30 for tighter hygiene)
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
 const OTP_TTL_MS = 1000 * 60 * 5; // 5 minutes
 const OTP_MAX_ATTEMPTS = 5;
 
 export interface SessionPayload {
   userId: string;
   phone: string;
+  email?: string;
   name: string;
   role: "owner" | "admin";
   exp: number;
 }
 
-/**
- * Never fall back to a hardcoded string in production.
- * - Production: MUST set SESSION_SECRET (>= 32 chars) in environment.
- * - Development: uses process.env.SESSION_SECRET or a process-local CSPRNG secret.
- */
 let cachedSecret: string | null = null;
 function getSessionSecret(): string {
   if (cachedSecret) return cachedSecret;
@@ -32,37 +29,73 @@ function getSessionSecret(): string {
       "SESSION_SECRET env var must be set (minimum 32 random characters) in production."
     );
   }
-  // Ephemeral random dev secret — invalidates across restarts, never hardcoded
   cachedSecret = crypto.randomBytes(32).toString("hex");
   return cachedSecret;
 }
 
+/**
+ * Hashes a password with a per-user 16-byte random salt using Node's built-in scrypt.
+ * Format: "<saltHex>:<hashHex>"
+ */
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+/**
+ * Constant-time scrypt password verification.
+ */
+export function verifyPassword(password: string, stored: string): boolean {
+  const parts = stored.split(":");
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  try {
+    const candidate = crypto.scryptSync(password, salt, 64);
+    const expected = Buffer.from(expectedHex, "hex");
+    if (candidate.length !== expected.length) return false;
+    return crypto.timingSafeEqual(candidate, expected);
+  } catch {
+    return false;
+  }
+}
+
 export function isDevOtpEnabled(): boolean {
-  // Strictly disabled in production — zero hardcoded backdoors in live deployments!
   return (
+    !isNeonConfigured() &&
     process.env.NODE_ENV !== "production" &&
     process.env.ENABLE_DEV_OTP !== "false"
   );
 }
 
-/**
- * Explicit env-configured admin phone allowlist (comma-separated E.164 digits, e.g. "+919847123456").
- * In production, admin privileges are ONLY granted if the verified phone is in ADMIN_PHONES.
- */
-export function isConfiguredAdminPhone(phone: string): boolean {
-  const raw = process.env.ADMIN_PHONES || "";
-  if (!raw.trim()) return false;
-  const allowed = raw
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean);
-  return allowed.includes(phone.trim());
+export function getAuthMode(): "neon" | "local_otp" | "unconfigured" {
+  if (isNeonConfigured()) return "neon";
+  if (isDevOtpEnabled()) return "local_otp";
+  return "unconfigured";
 }
 
-/**
- * Pluggable OTP provider interface so SMS/WhatsApp OTP (MSG91 / Supabase Phone Auth / Twilio)
- * can be dropped in once Indian TRAI DLT templates are approved.
- */
+export function isConfiguredAdminPhone(phone: string): boolean {
+  const raw = process.env.ADMIN_PHONES || "";
+  if (!raw.trim() || !phone.trim()) return false;
+  return raw
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .includes(phone.trim());
+}
+
+export function isConfiguredAdminEmail(email: string): boolean {
+  const raw = process.env.ADMIN_EMAILS || "";
+  if (!raw.trim() || !email.trim()) return false;
+  const normalized = email.trim().toLowerCase();
+  return raw
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(normalized);
+}
+
 export interface OtpProvider {
   sendOtp(phone: string): Promise<{ sent: boolean; devHint?: string }>;
   verifyOtp(phone: string, code: string): Promise<{ valid: boolean; reason?: string }>;
@@ -84,7 +117,6 @@ function hashOtp(code: string, salt: string): string {
 class LocalCsprngOtpProvider implements OtpProvider {
   async sendOtp(phone: string): Promise<{ sent: boolean; devHint?: string }> {
     const salt = crypto.randomBytes(16).toString("hex");
-    // Generate a true CSPRNG 6-digit OTP (no hardcoded "123456" backdoor!)
     const code = crypto.randomInt(100000, 1000000).toString();
     otpStore.set(phone, {
       hash: hashOtp(code, salt),
@@ -92,7 +124,6 @@ class LocalCsprngOtpProvider implements OtpProvider {
       expiresAt: Date.now() + OTP_TTL_MS,
       attempts: 0,
     });
-    // In local dev ONLY, return hint so founder can test without paying SMS fees
     return { sent: true, devHint: code };
   }
 
@@ -120,7 +151,6 @@ class LocalCsprngOtpProvider implements OtpProvider {
       return { valid: false, reason: "Invalid OTP code." };
     }
 
-    // Single-use: consume OTP immediately after successful verification
     otpStore.delete(phone);
     return { valid: true };
   }
@@ -172,7 +202,6 @@ export function decodeSession(token: string | undefined): SessionPayload | null 
 
   const sigBuf = Buffer.from(sig);
   const expBuf = Buffer.from(expected);
-  // Check byte lengths FIRST so timingSafeEqual never throws RangeError
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
     return null;
   }

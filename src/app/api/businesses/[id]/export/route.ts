@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
+import { exportBusinessDataAsync, getBusinessByIdAsync } from "@/lib/db";
 import { safeCsvCell } from "@/lib/security";
-import { exportBusinessData, getBusinessById } from "@/lib/store";
 
 export async function GET(
   req: Request,
@@ -9,13 +9,13 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = await getServerSession();
-  const bundle = getBusinessById(id);
+  const bundle = await getBusinessByIdAsync(id);
   if (!bundle) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!session || (session.role !== "admin" && session.userId !== bundle.business.ownerId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const data = exportBusinessData(id);
+  const data = await exportBusinessDataAsync(id);
   if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const safeSlug = bundle.business.slug.replace(/[^a-z0-9-]/gi, "") || "business";

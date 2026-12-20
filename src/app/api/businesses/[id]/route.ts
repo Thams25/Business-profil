@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth";
+import { deleteBusinessAsync, getBusinessByIdAsync, updateBusinessAsync } from "@/lib/db";
 import { checkSameOrigin } from "@/lib/security";
-import { deleteBusiness, getBusinessById, updateBusiness } from "@/lib/store";
 import { businessUpdateSchema } from "@/lib/validation";
 
 function canAccess(
@@ -18,7 +18,7 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = await getServerSession();
-  const bundle = getBusinessById(id);
+  const bundle = await getBusinessByIdAsync(id);
   if (!bundle) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!canAccess(session, bundle.business.ownerId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -34,7 +34,7 @@ export async function PATCH(
   if (csrf) return csrf;
   const { id } = await context.params;
   const session = await getServerSession();
-  const bundle = getBusinessById(id);
+  const bundle = await getBusinessByIdAsync(id);
   if (!bundle) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!canAccess(session, bundle.business.ownerId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -49,7 +49,7 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    const updated = updateBusiness(id, parsed.data);
+    const updated = await updateBusinessAsync(id, parsed.data);
     return NextResponse.json({ ok: true, business: updated });
   } catch (err) {
     return NextResponse.json(
@@ -67,11 +67,11 @@ export async function DELETE(
   if (csrf) return csrf;
   const { id } = await context.params;
   const session = await getServerSession();
-  const bundle = getBusinessById(id);
+  const bundle = await getBusinessByIdAsync(id);
   if (!bundle) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!canAccess(session, bundle.business.ownerId)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  deleteBusiness(id);
+  await deleteBusinessAsync(id);
   return NextResponse.json({ ok: true });
 }

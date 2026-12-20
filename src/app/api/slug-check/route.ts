@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isSlugAvailable } from "@/lib/store";
+import { isSlugAvailableAsync } from "@/lib/db";
 import { slugSchema } from "@/lib/validation";
 
 export async function GET(req: Request) {
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     });
   }
 
-  const available = isSlugAvailable(parsed.data, excludeId);
+  const available = await isSlugAvailableAsync(parsed.data, excludeId);
   return NextResponse.json({
     available,
     error: available ? "" : "This link name is already taken",

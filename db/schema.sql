@@ -1,11 +1,23 @@
--- Supabase / PostgreSQL production schema for Kerala Local Business Mini-Website & Lead Engine
--- Supports 3 composable templates: clinic | service_msme | retail_cafe_salon
+-- Vercel Neon (PostgreSQL) schema for Kerala Local Business Mini-Website & Lead Engine
+-- Safe to run multiple times in the Neon SQL Editor (Vercel -> Storage -> Neon -> SQL Editor).
 
 create extension if not exists "pgcrypto";
 
+create table if not exists public.users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  phone text not null default '',
+  name text not null default 'Business Owner',
+  password_hash text not null,
+  role text not null default 'owner' check (role in ('owner', 'admin')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_users_email on public.users(lower(email));
+
 create table if not exists public.businesses (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references auth.users(id) on delete cascade,
+  owner_id uuid not null references public.users(id) on delete cascade,
   slug text not null unique,
   short_code text not null unique,
   template_id text not null check (template_id in ('clinic', 'service_msme', 'retail_cafe_salon')),
@@ -41,8 +53,8 @@ create table if not exists public.businesses (
 );
 
 create index if not exists idx_businesses_owner on public.businesses(owner_id);
-create index if not exists idx_businesses_slug on public.businesses(slug);
-create index if not exists idx_businesses_short_code on public.businesses(short_code);
+create index if not exists idx_businesses_slug on public.businesses(lower(slug));
+create index if not exists idx_businesses_short_code on public.businesses(lower(short_code));
 
 create table if not exists public.qr_codes (
   short_code text primary key,
@@ -110,73 +122,3 @@ create table if not exists public.analytics_events (
 );
 
 create index if not exists idx_analytics_business on public.analytics_events(business_id, created_at desc);
-
--- Row Level Security (RLS)
-alter table public.businesses enable row level security;
-alter table public.qr_codes enable row level security;
-alter table public.services enable row level security;
-alter table public.gallery_photos enable row level security;
-alter table public.enquiries enable row level security;
-alter table public.analytics_events enable row level security;
-
--- Public read policies for published profiles
-create policy "Public read published businesses"
-  on public.businesses for select using (is_published = true or auth.uid() = owner_id);
-
-create policy "Owners manage own businesses"
-  on public.businesses for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
-
-create policy "Public read active services"
-  on public.services for select using (
-    exists (
-      select 1 from public.businesses b
-      where b.id = services.business_id and (b.is_published = true or b.owner_id = auth.uid())
-    )
-  );
-
-create policy "Owners manage own services"
-  on public.services for all using (
-    exists (select 1 from public.businesses b where b.id = services.business_id and b.owner_id = auth.uid())
-  );
-
-create policy "Public read gallery"
-  on public.gallery_photos for select using (
-    exists (
-      select 1 from public.businesses b
-      where b.id = gallery_photos.business_id and (b.is_published = true or b.owner_id = auth.uid())
-    )
-  );
-
-create policy "Owners manage own gallery"
-  on public.gallery_photos for all using (
-    exists (select 1 from public.businesses b where b.id = gallery_photos.business_id and b.owner_id = auth.uid())
-  );
-
-create policy "Public read active qr codes"
-  on public.qr_codes for select using (is_active = true);
-
-create policy "Public insert enquiries"
-  on public.enquiries for insert with check (
-    exists (select 1 from public.businesses b where b.id = enquiries.business_id and b.is_published = true)
-  );
-
-create policy "Owners manage own enquiries"
-  on public.enquiries for select using (
-    exists (select 1 from public.businesses b where b.id = enquiries.business_id and b.owner_id = auth.uid())
-  );
-
-create policy "Owners update own enquiries"
-  on public.enquiries for update using (
-    exists (select 1 from public.businesses b where b.id = enquiries.business_id and b.owner_id = auth.uid())
-  );
-
-create policy "Public insert analytics events"
-  on public.analytics_events for insert with check (true);
-
-create policy "Owners read own analytics"
-  on public.analytics_events for select using (
-    exists (select 1 from public.businesses b where b.id = analytics_events.business_id and b.owner_id = auth.uid())
-  );
-
--- Storage bucket note:
--- Create a public bucket named `profile-assets` for compressed WebP logos, covers, portfolio & UPI QR images.

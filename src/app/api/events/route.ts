@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getBusinessByIdAsync, recordAnalyticsEventAsync } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/security";
-import { getBusinessById, recordAnalyticsEvent } from "@/lib/store";
 
 const schema = z.object({
   businessId: z.string().min(1).max(64),
@@ -32,13 +32,16 @@ export async function POST(req: Request) {
     const parsed = schema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ ok: false }, { status: 400 });
 
-    // Prevent fake analytics spam against non-existent business IDs
-    const bundle = getBusinessById(parsed.data.businessId);
+    const bundle = await getBusinessByIdAsync(parsed.data.businessId);
     if (!bundle || !bundle.business.isPublished) {
       return NextResponse.json({ ok: false }, { status: 404 });
     }
 
-    recordAnalyticsEvent(parsed.data.businessId, parsed.data.eventType, parsed.data.source);
+    await recordAnalyticsEventAsync(
+      parsed.data.businessId,
+      parsed.data.eventType,
+      parsed.data.source
+    );
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
