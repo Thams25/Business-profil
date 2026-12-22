@@ -34,8 +34,10 @@ export async function POST(req: Request) {
     const body = await req.json();
     const parsed = onboardingSchema.safeParse(body);
     if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path?.length ? `${issue.path.join(".")}: ` : "";
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Please check your details" },
+        { error: `${field}${issue?.message || "Please check your details"}` },
         { status: 400 }
       );
     }

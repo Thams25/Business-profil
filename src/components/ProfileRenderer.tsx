@@ -51,6 +51,7 @@ interface ProfileRendererProps {
   initialLang?: Lang;
   previewMode?: boolean;
   source?: string;
+  baseUrl?: string;
 }
 
 export function ProfileRenderer({
@@ -60,9 +61,11 @@ export function ProfileRenderer({
   initialLang,
   previewMode = false,
   source = "web",
+  baseUrl,
 }: ProfileRendererProps) {
   const [lang, setLang] = useState<Lang>(initialLang || business.defaultLang || "en");
   const [lightboxPhoto, setLightboxPhoto] = useState<GalleryPhoto | null>(null);
+  const [showQrModal, setShowQrModal] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string>("");
 
   // Enquiry / appointment form state
@@ -290,52 +293,135 @@ export function ProfileRenderer({
       }
 
       case "social_links": {
-        if (!business.instagramUrl && !business.catalogUrl) return null;
+        const store = retailCfg.onlineStore;
+        const showStore = business.templateId === "retail_cafe_salon" && Boolean(store?.enabled);
+        const hasAnySocial = Boolean(
+          business.instagramUrl || business.catalogUrl || store?.facebookUrl || store?.youtubeUrl
+        );
+        if (!showStore && !hasAnySocial) return null;
+
+        const storeHeadline = store
+          ? pickLocalized(store.headlineEn, store.headlineMl, lang)
+          : "";
+        const storeNote = store
+          ? pickLocalized(store.deliveryNoteEn, store.deliveryNoteMl, lang)
+          : "";
+
         return (
-          <section key={key} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {retailCfg.showInstagramCard && business.instagramUrl && (
-              <a
-                href={safeHref(business.instagramUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => track("instagram_tap")}
-                className="flex items-center gap-3 rounded-2xl border border-pink-200/80 bg-gradient-to-r from-pink-50 to-orange-50 p-3.5 shadow-card transition hover:shadow-soft"
+          <section key={key} className="space-y-2.5">
+            {showStore && (
+              <div
+                className="rounded-2xl border p-4 shadow-card"
+                style={{ backgroundColor: accent.soft, borderColor: accent.ring }}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white">
-                  <Instagram className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    {copy.instagramLabel}
-                  </p>
-                  <p className="truncate text-xs text-slate-600">{copy.instagramSub}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-sm"
+                      style={{ color: accent.hex }}
+                    >
+                      <ShoppingBag className="h-3 w-3" />
+                      {lang === "ml" ? "ഓൺലൈൻ / സോഷ്യൽ സ്റ്റോർ" : "Online / Social Store"}
+                    </span>
+                    <h2 className="mt-2 text-base font-extrabold text-slate-900">
+                      {storeHeadline || (lang === "ml" ? "വാട്സ്ആപ്പിൽ ഓർഡർ അഭ്യർത്ഥിക്കൂ" : "Send Order Request on WhatsApp")}
+                    </h2>
+                    {storeNote && (
+                      <p className="mt-1 text-xs leading-relaxed text-slate-700">{storeNote}</p>
+                    )}
+                  </div>
                 </div>
-                <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" />
-              </a>
-            )}
-            {business.catalogUrl && (
-              <a
-                href={safeHref(business.catalogUrl)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => track("catalog_tap")}
-                className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-card transition hover:shadow-soft"
-              >
-                <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-                  style={{ backgroundColor: accent.hex }}
-                >
-                  <ShoppingBag className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    {copy.catalogLabel}
-                  </p>
-                  <p className="truncate text-xs text-slate-600">{copy.catalogSub}</p>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {store?.acceptUpi && (
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm">
+                      UPI Accepted
+                    </span>
+                  )}
+                  {store?.acceptCod && (
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm">
+                      COD Available
+                    </span>
+                  )}
+                  <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-medium text-slate-600 shadow-sm">
+                    {lang === "ml" ? "വെണ്ടർ നേരിട്ട് സ്ഥിരീകരിക്കും" : "Confirmed directly by vendor"}
+                  </span>
                 </div>
-                <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" />
-              </a>
+                {(store?.facebookUrl || store?.youtubeUrl) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {store.facebookUrl && (
+                      <a
+                        href={safeHref(store.facebookUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-700 shadow-sm hover:bg-blue-50"
+                      >
+                        Facebook
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    {store.youtubeUrl && (
+                      <a
+                        href={safeHref(store.youtubeUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 shadow-sm hover:bg-rose-50"
+                      >
+                        YouTube
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
+
+            {(retailCfg.showInstagramCard && business.instagramUrl) || business.catalogUrl ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {retailCfg.showInstagramCard && business.instagramUrl && (
+                  <a
+                    href={safeHref(business.instagramUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => track("instagram_tap")}
+                    className="flex items-center gap-3 rounded-2xl border border-pink-200/80 bg-gradient-to-r from-pink-50 to-orange-50 p-3.5 shadow-card transition hover:shadow-soft"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white">
+                      <Instagram className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {copy.instagramLabel}
+                      </p>
+                      <p className="truncate text-xs text-slate-600">{copy.instagramSub}</p>
+                    </div>
+                    <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" />
+                  </a>
+                )}
+                {business.catalogUrl && (
+                  <a
+                    href={safeHref(business.catalogUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => track("catalog_tap")}
+                    className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-card transition hover:shadow-soft"
+                  >
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                      style={{ backgroundColor: accent.hex }}
+                    >
+                      <ShoppingBag className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {copy.catalogLabel}
+                      </p>
+                      <p className="truncate text-xs text-slate-600">{copy.catalogSub}</p>
+                    </div>
+                    <ExternalLink className="h-4 w-4 shrink-0 text-slate-400" />
+                  </a>
+                )}
+              </div>
+            ) : null}
           </section>
         );
       }
@@ -616,7 +702,15 @@ export function ProfileRenderer({
                           className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100"
                         >
                           <MessageCircle className="h-3 w-3" />
-                          {item.askForQuote ? copy.getQuote : copy.whatsapp}
+                          {business.templateId === "retail_cafe_salon" &&
+                          retailCfg.onlineStore?.enabled &&
+                          !item.askForQuote
+                            ? lang === "ml"
+                              ? "ഓർഡർ അഭ്യർത്ഥന"
+                              : "Order Request"
+                            : item.askForQuote
+                            ? copy.getQuote
+                            : copy.whatsapp}
                         </a>
                         <button
                           type="button"
@@ -959,15 +1053,27 @@ export function ProfileRenderer({
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900/55 via-slate-900/10 to-transparent" />
 
-        {/* Language Toggle */}
-        <button
-          type="button"
-          onClick={() => setLang((prev) => (prev === "en" ? "ml" : "en"))}
-          className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-sm transition hover:bg-white"
-        >
-          <Globe className="h-3.5 w-3.5" style={{ color: accent.hex }} />
-          {copy.langSwitch}
-        </button>
+        {/* Language & QR Share Controls */}
+        <div className="absolute right-3 top-3 flex items-center gap-1.5">
+          {!previewMode && baseUrl && (
+            <button
+              type="button"
+              onClick={() => setShowQrModal(true)}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-sm backdrop-blur-sm transition hover:bg-white"
+              aria-label="Show dynamic QR code"
+            >
+              <QrCode className="h-3.5 w-3.5" style={{ color: accent.hex }} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setLang((prev) => (prev === "en" ? "ml" : "en"))}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-800 shadow-sm backdrop-blur-sm transition hover:bg-white"
+          >
+            <Globe className="h-3.5 w-3.5" style={{ color: accent.hex }} />
+            {copy.langSwitch}
+          </button>
+        </div>
       </div>
 
       {/* Business Identity Card */}
@@ -1149,6 +1255,54 @@ export function ProfileRenderer({
                 {pickLocalized(lightboxPhoto.captionEn, lightboxPhoto.captionMl, lang)}
               </p>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Dynamic QR Share Modal */}
+      {showQrModal && baseUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          onClick={() => setShowQrModal(false)}
+        >
+          <div
+            className="w-full max-w-xs rounded-3xl bg-white p-5 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between">
+              <div className="text-left">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Dynamic QR Code
+                </p>
+                <p className="text-sm font-extrabold text-slate-900">{bizName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mx-auto mt-3 flex w-48 items-center justify-center rounded-2xl border border-slate-200 bg-white p-2.5">
+              <img
+                src={`/api/qr?format=svg&data=${encodeURIComponent(`${baseUrl}/q/${business.shortCode}`)}`}
+                alt={`Dynamic QR for ${bizName}`}
+                className="h-40 w-40"
+              />
+            </div>
+            <p className="mt-2 truncate font-mono text-[11px] text-slate-500">
+              {baseUrl.replace(/^https?:\/\//, "")}/q/{business.shortCode}
+            </p>
+            <button
+              type="button"
+              onClick={() => handleCopy(`${baseUrl}/q/${business.shortCode}`, "qr-share")}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+            >
+              {copiedKey === "qr-share" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedKey === "qr-share" ? copy.copied : "Copy QR Link"}
+            </button>
           </div>
         </div>
       )}

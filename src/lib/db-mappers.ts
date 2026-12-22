@@ -23,6 +23,10 @@ function mergeTemplateConfig(raw: unknown): TemplateConfig {
         ...base.retail_cafe_salon.offerBanner,
         ...(r.retail_cafe_salon?.offerBanner || {}),
       },
+      onlineStore: {
+        ...base.retail_cafe_salon.onlineStore!,
+        ...(r.retail_cafe_salon?.onlineStore || {}),
+      },
     },
   };
 }

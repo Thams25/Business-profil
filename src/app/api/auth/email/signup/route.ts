@@ -7,7 +7,13 @@ import {
   hashPassword,
   isConfiguredAdminEmail,
 } from "@/lib/auth";
+import {
+  generateVerificationToken,
+  isEmailConfigured,
+  sendAccountVerificationEmail,
+} from "@/lib/email";
 import { getSql, isNeonConfigured } from "@/lib/neon";
+import { getRequestBaseUrl } from "@/lib/request-url";
 import { checkRateLimit, checkSameOrigin, getClientIp } from "@/lib/security";
 
 const schema = z.object({
@@ -57,7 +63,10 @@ export async function POST(req: Request) {
     }
 
     const passwordHash = hashPassword(parsed.data.password);
-    const role: "owner" | "admin" = isConfiguredAdminEmail(email) ? "admin" : "owner";
+    // Grant admin immediately only if no email verifier is active yet; otherwise wait until email verified
+    const role: "owner" | "admin" =
+      isConfiguredAdminEmail(email) && !isEmailConfigured() ? "admin" : "owner";
+
     const rows = await sql`
       INSERT INTO public.users (email, name, password_hash, role)
       VALUES (${email}, ${parsed.data.name}, ${passwordHash}, ${role})
@@ -65,9 +74,34 @@ export async function POST(req: Request) {
     `;
     const user = rows[0] as { id: string; email: string; name: string; role: "owner" | "admin" };
 
+    // Send account confirmation email if RESEND_API_KEY is configured and verification columns exist
+    let verificationEmailSent = false;
+    if (isEmailConfigured()) {
+      try {
+        const { raw, hash, expiresAt } = generateVerificationToken();
+        await sql`
+          UPDATE public.users
+          SET email_verified = false,
+              email_verify_token_hash = ${hash},
+              email_verify_expires_at = ${expiresAt.toISOString()}
+          WHERE id = ${user.id}
+        `;
+        const baseUrl = await getRequestBaseUrl();
+        const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(raw)}`;
+        const sent = await sendAccountVerificationEmail({
+          to: user.email,
+          name: user.name,
+          verifyUrl,
+        });
+        verificationEmailSent = sent.sent;
+      } catch {
+        // Additive columns may not be migrated yet — do not block signup
+      }
+    }
+
     const token = encodeSession({
       userId: user.id,
-      phone: user.email,
+      phone: "",
       email: user.email,
       name: user.name,
       role: user.role,
@@ -79,6 +113,7 @@ export async function POST(req: Request) {
 
     const res = NextResponse.json({
       ok: true,
+      verificationEmailSent,
       user: { id: user.id, email: user.email, name: user.name, role: user.role },
     });
     res.cookies.set(getSessionCookieName(), token, {
@@ -89,10 +124,7 @@ export async function POST(req: Request) {
       maxAge: getSessionMaxAgeSec(),
     });
     return res;
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Account creation failed" },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Account creation failed" }, { status: 500 });
   }
 }

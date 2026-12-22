@@ -10,8 +10,22 @@ create table if not exists public.users (
   name text not null default 'Business Owner',
   password_hash text not null,
   role text not null default 'owner' check (role in ('owner', 'admin')),
+  email_verified boolean not null default false,
+  email_verify_token_hash text,
+  email_verify_expires_at timestamptz,
+  mfa_enabled boolean not null default false,
+  mfa_secret_enc text,
+  mfa_backup_hashes jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+
+-- Additive upgrade statements for existing Neon databases (run one line at a time in Vercel Query Editor):
+-- alter table public.users add column if not exists email_verified boolean not null default false;
+-- alter table public.users add column if not exists email_verify_token_hash text;
+-- alter table public.users add column if not exists email_verify_expires_at timestamptz;
+-- alter table public.users add column if not exists mfa_enabled boolean not null default false;
+-- alter table public.users add column if not exists mfa_secret_enc text;
+-- alter table public.users add column if not exists mfa_backup_hashes jsonb not null default '[]'::jsonb;
 
 create index if not exists idx_users_email on public.users(lower(email));
 

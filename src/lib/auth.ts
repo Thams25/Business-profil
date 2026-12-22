@@ -3,7 +3,9 @@ import { cookies } from "next/headers";
 import { isNeonConfigured } from "@/lib/neon";
 
 const SESSION_COOKIE = "lv_session";
+const MFA_PENDING_COOKIE = "lv_mfa_pending";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
+const MFA_PENDING_TTL_MS = 1000 * 60 * 5; // 5 minutes
 const OTP_TTL_MS = 1000 * 60 * 5; // 5 minutes
 const OTP_MAX_ATTEMPTS = 5;
 
@@ -14,6 +16,7 @@ export interface SessionPayload {
   name: string;
   role: "owner" | "admin";
   exp: number;
+  purpose?: "session" | "mfa";
 }
 
 let cachedSecret: string | null = null;
@@ -177,16 +180,32 @@ function sign(payloadB64: string): string {
     .digest("base64url");
 }
 
-export function encodeSession(payload: Omit<SessionPayload, "exp">): string {
+export function encodeSession(payload: Omit<SessionPayload, "exp" | "purpose">): string {
   const full: SessionPayload = {
     ...payload,
+    purpose: "session",
     exp: Date.now() + SESSION_TTL_MS,
   };
   const b64 = Buffer.from(JSON.stringify(full)).toString("base64url");
   return `${b64}.${sign(b64)}`;
 }
 
-export function decodeSession(token: string | undefined): SessionPayload | null {
+export function encodeMfaPendingCookie(
+  payload: Omit<SessionPayload, "exp" | "purpose">
+): string {
+  const full: SessionPayload = {
+    ...payload,
+    purpose: "mfa",
+    exp: Date.now() + MFA_PENDING_TTL_MS,
+  };
+  const b64 = Buffer.from(JSON.stringify(full)).toString("base64url");
+  return `${b64}.${sign(b64)}`;
+}
+
+function decodeSignedToken(
+  token: string | undefined,
+  expectedPurpose: "session" | "mfa"
+): SessionPayload | null {
   if (!token || token.length > 2048) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -219,10 +238,21 @@ export function decodeSession(token: string | undefined): SessionPayload | null 
     ) {
       return null;
     }
+    const purpose = parsed.purpose || "session";
+    if (purpose !== expectedPurpose) return null;
     return parsed as SessionPayload;
   } catch {
     return null;
   }
+}
+
+export function decodeSession(token: string | undefined): SessionPayload | null {
+  return decodeSignedToken(token, "session");
+}
+
+export async function getMfaPendingSession(): Promise<SessionPayload | null> {
+  const store = await cookies();
+  return decodeSignedToken(store.get(MFA_PENDING_COOKIE)?.value, "mfa");
 }
 
 export async function getServerSession(): Promise<SessionPayload | null> {
@@ -232,6 +262,10 @@ export async function getServerSession(): Promise<SessionPayload | null> {
 
 export function getSessionCookieName() {
   return SESSION_COOKIE;
+}
+
+export function getMfaCookieName() {
+  return MFA_PENDING_COOKIE;
 }
 
 export function getSessionMaxAgeSec() {

@@ -33,6 +33,11 @@ export const RESERVED_SLUGS = new Set([
   "_next",
   "demo",
   "templates",
+  "directory",
+  "stores",
+  "explore",
+  "verify-email",
+  "auth",
 ]);
 
 export const ACCENT_PRESETS = [

@@ -82,8 +82,13 @@ function OnboardingWizard() {
         if (!data.user) {
           router.replace(`/login?next=${encodeURIComponent(`/onboarding${presetTemplate ? `?template=${presetTemplate}` : ""}`)}`);
         } else {
-          setPhone((prev) => prev || data.user.phone || "");
-          setWhatsapp((prev) => prev || data.user.phone || "");
+          // Only prefill phone fields when user.phone is actually a phone number (never an email!)
+          const rawPhone = typeof data.user.phone === "string" ? data.user.phone.trim() : "";
+          const looksLikePhone = rawPhone.length > 0 && !rawPhone.includes("@") && rawPhone.replace(/\D/g, "").length >= 10;
+          if (looksLikePhone) {
+            setPhone((prev) => prev || rawPhone);
+            setWhatsapp((prev) => prev || rawPhone);
+          }
           setCheckingAuth(false);
         }
       })
@@ -122,6 +127,17 @@ function OnboardingWizard() {
           priceInr: s.askForQuote || !s.price ? null : Math.max(0, Math.round(Number(s.price))),
           askForQuote: s.askForQuote,
         }));
+
+      const digitsPhone = phone.replace(/\D/g, "");
+      const digitsWa = (whatsapp || phone).replace(/\D/g, "");
+      if (phone.includes("@") || digitsPhone.length < 10 || digitsPhone.length > 15) {
+        setStep(1);
+        throw new Error("Call Phone must be a valid 10–15 digit phone number.");
+      }
+      if ((whatsapp || phone).includes("@") || digitsWa.length < 10 || digitsWa.length > 15) {
+        setStep(1);
+        throw new Error("WhatsApp Number must be a valid 10–15 digit phone number.");
+      }
 
       const res = await fetch("/api/businesses", {
         method: "POST",
@@ -354,13 +370,27 @@ function OnboardingWizard() {
 
               <button
                 type="button"
-                disabled={!nameEn.trim() || !slug || !slugStatus.available || !phone.trim()}
-                onClick={() => setStep(2)}
+                disabled={
+                  !nameEn.trim() ||
+                  !slug ||
+                  !slugStatus.available ||
+                  phone.includes("@") ||
+                  phone.replace(/\D/g, "").length < 10
+                }
+                onClick={() => {
+                  setError("");
+                  setStep(2);
+                }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-50"
               >
                 Next: Location &amp; Template Setup
                 <ArrowRight className="h-4 w-4" />
               </button>
+              {phone.trim().length > 0 && (phone.includes("@") || phone.replace(/\D/g, "").length < 10) && (
+                <p className="text-xs font-semibold text-rose-600">
+                  Enter a valid 10–15 digit mobile number (e.g., +91 98470 00000).
+                </p>
+              )}
             </div>
           )}
 

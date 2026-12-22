@@ -70,12 +70,25 @@ export interface OfferBannerConfig {
   whatsappText: string;
 }
 
+export interface OnlineStoreConfig {
+  enabled: boolean;
+  headlineEn: string;
+  headlineMl: string;
+  deliveryNoteEn: string;
+  deliveryNoteMl: string;
+  acceptCod: boolean;
+  acceptUpi: boolean;
+  facebookUrl: string;
+  youtubeUrl: string;
+}
+
 export interface RetailCafeSalonTemplateConfig {
   offerBanner: OfferBannerConfig;
   highlightReviewBooster: boolean;
   showInstagramCard: boolean;
   reviewIncentiveNoteEn?: string;
   reviewIncentiveNoteMl?: string;
+  onlineStore?: OnlineStoreConfig;
 }
 
 export interface TemplateConfig {

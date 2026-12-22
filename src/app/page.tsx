@@ -42,8 +42,14 @@ export default function HomePage() {
           </Link>
           <div className="flex items-center gap-2">
             <Link
+              href="/directory"
+              className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:text-sm"
+            >
+              Listed Business
+            </Link>
+            <Link
               href="/login"
-              className="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:text-sm"
+              className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 sm:text-sm"
             >
               Sign in
             </Link>
@@ -85,12 +91,12 @@ export default function HomePage() {
                 Create your page free
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <a
-                href="#templates"
+              <Link
+                href="/directory"
                 className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50 sm:w-auto"
               >
-                Explore 3 Live Templates
-              </a>
+                Listed Business
+              </Link>
             </div>
             <p className="mt-4 text-xs text-slate-500">
               Pilot rate: <strong className="text-slate-700">₹{SITE_CONFIG.pilotPriceInr}/year</strong>{" "}
@@ -222,6 +228,9 @@ export default function HomePage() {
           {SITE_CONFIG.name} · Built for local businesses in Thrissur &amp; across Kerala
         </p>
         <div className="mt-2 flex items-center justify-center gap-4">
+          <Link href="/directory" className="hover:text-slate-800 hover:underline">
+            Listed Business
+          </Link>
           <Link href="/dashboard" className="hover:text-slate-800 hover:underline">
             Owner Dashboard
           </Link>

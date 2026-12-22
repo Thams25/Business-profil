@@ -30,6 +30,8 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [mfaStep, setMfaStep] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
 
   // Local dev OTP state
   const [step, setStep] = useState<"phone" | "otp">("phone");
@@ -73,10 +75,36 @@ function LoginForm() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Authentication failed");
+      if (data.mfaRequired) {
+        setMfaStep(true);
+        setMfaCode("");
+        return;
+      }
       router.push(nextUrl);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMfaVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/mfa/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: mfaCode }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Invalid authenticator code");
+      router.push(nextUrl);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification failed");
     } finally {
       setLoading(false);
     }
@@ -142,7 +170,57 @@ function LoginForm() {
         <div className="py-10 text-center text-sm text-slate-500">Loading sign-in…</div>
       )}
 
-      {mode === "neon" && (
+      {mode === "neon" && mfaStep && (
+        <>
+          <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
+            Two-Factor Verification
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Enter the 6-digit code from your authenticator app (or a one-time backup code).
+          </p>
+          <form onSubmit={handleMfaVerify} className="mt-5 space-y-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Authenticator / Backup Code
+              </label>
+              <div className="relative">
+                <KeyRound className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="123456 or XXXX-XXXX"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm font-bold tracking-widest outline-none transition focus:border-emerald-600 focus:bg-white"
+                />
+              </div>
+            </div>
+            {error && <p className="text-xs font-semibold text-rose-600">{error}</p>}
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-60"
+            >
+              {loading ? "Verifying…" : "Verify & Sign In"}
+              <ShieldCheck className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMfaStep(false);
+                setMfaCode("");
+                setError("");
+              }}
+              className="w-full text-center text-xs font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Back to password
+            </button>
+          </form>
+        </>
+      )}
+
+      {mode === "neon" && !mfaStep && (
         <>
           <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
             {emailTab === "signup" ? "Create owner account" : "Sign in to your dashboard"}

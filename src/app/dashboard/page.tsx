@@ -2,10 +2,10 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { DashboardHomeClient } from "@/components/DashboardHomeClient";
 import { SeedDemosButton } from "@/components/SeedDemosButton";
-import { SITE_CONFIG } from "@/config/site";
 import { getServerSession } from "@/lib/auth";
 import { getBusinessMetricsAsync, listOwnerBusinessesAsync } from "@/lib/db";
 import { isNeonConfigured } from "@/lib/neon";
+import { getRequestBaseUrl } from "@/lib/request-url";
 
 export const dynamic = "force-dynamic";
 
@@ -37,11 +37,12 @@ export default async function DashboardPage(context: {
   }
 
   const metrics = await getBusinessMetricsAsync(active.id);
+  const baseUrl = await getRequestBaseUrl();
   return (
     <DashboardHomeClient
       business={active}
       metrics={metrics}
-      baseUrl={SITE_CONFIG.baseUrl}
+      baseUrl={baseUrl}
     />
   );
 }

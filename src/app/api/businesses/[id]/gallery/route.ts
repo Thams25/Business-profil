@@ -41,10 +41,7 @@ export async function PUT(
       }))
     );
     return NextResponse.json({ ok: true, gallery });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not save gallery" },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Could not save gallery" }, { status: 500 });
   }
 }

@@ -11,7 +11,7 @@ import {
   QrCode,
   Star,
 } from "lucide-react";
-import { getAccentPreset, SITE_CONFIG } from "@/config/site";
+import { getAccentPreset } from "@/config/site";
 import { cn } from "@/lib/utils";
 import type { BusinessProfile } from "@/types/profile";
 
@@ -185,7 +185,7 @@ export function QrStudioClient({ business, baseUrl, welcome }: QrStudioClientPro
               : "വിവരങ്ങൾക്കും ബുക്കിംഗിനും സ്കാൻ ചെയ്യൂ"}
           </p>
           <p className="mt-1 text-[11px] font-medium text-slate-500">
-            {SITE_CONFIG.domainLabel}/{business.slug}
+            {baseUrl.replace(/^https?:\/\//, "")}/{business.slug}
           </p>
         </div>
       </div>

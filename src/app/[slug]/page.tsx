@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ProfileRenderer } from "@/components/ProfileRenderer";
 import { SITE_CONFIG } from "@/config/site";
 import { getBusinessBySlugAsync, recordAnalyticsEventAsync } from "@/lib/db";
+import { getRequestBaseUrl } from "@/lib/request-url";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,7 @@ export default async function PublicProfilePage(context: {
   const initialLang =
     lang === "ml" ? "ml" : lang === "en" ? "en" : bundle.business.defaultLang;
 
+  const baseUrl = await getRequestBaseUrl();
   return (
     <div className="min-h-screen bg-slate-100">
       <ProfileRenderer
@@ -55,6 +57,7 @@ export default async function PublicProfilePage(context: {
         gallery={bundle.gallery}
         initialLang={initialLang}
         source={source}
+        baseUrl={baseUrl}
       />
     </div>
   );

@@ -919,6 +919,200 @@ export function BuilderClient({
                         Show Instagram Link Card
                       </label>
                     </div>
+
+                    {/* Social Media / Online Store Mode (connect + order request, no cart) */}
+                    <div className="space-y-3 rounded-2xl border border-pink-200 bg-pink-50/50 p-4">
+                      <label className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(retailCfg.onlineStore?.enabled)}
+                          onChange={(e) => {
+                            const cur = retailCfg.onlineStore || {
+                              enabled: false,
+                              headlineEn: "Order from our Social Store",
+                              headlineMl: "സോഷ്യൽ മീഡിയ സ്റ്റോറിൽ നിന്ന് ഓർഡർ ചെയ്യൂ",
+                              deliveryNoteEn:
+                                "All-Kerala delivery · Message us on WhatsApp to confirm stock & delivery.",
+                              deliveryNoteMl: "",
+                              acceptCod: true,
+                              acceptUpi: true,
+                              facebookUrl: "",
+                              youtubeUrl: "",
+                            };
+                            updateBiz("templateConfig", {
+                              ...business.templateConfig,
+                              retail_cafe_salon: {
+                                ...retailCfg,
+                                onlineStore: { ...cur, enabled: e.target.checked },
+                              },
+                            });
+                          }}
+                        />
+                        Enable Online Store / Social Media Shop Mode (WhatsApp Order Requests — no cart)
+                      </label>
+
+                      {retailCfg.onlineStore?.enabled && (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                              Storefront Headline (EN)
+                            </label>
+                            <input
+                              type="text"
+                              value={retailCfg.onlineStore.headlineEn}
+                              onChange={(e) =>
+                                updateBiz("templateConfig", {
+                                  ...business.templateConfig,
+                                  retail_cafe_salon: {
+                                    ...retailCfg,
+                                    onlineStore: {
+                                      ...retailCfg.onlineStore!,
+                                      headlineEn: e.target.value,
+                                    },
+                                  },
+                                })
+                              }
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                              തലക്കെട്ട് (Malayalam)
+                            </label>
+                            <input
+                              type="text"
+                              value={retailCfg.onlineStore.headlineMl}
+                              onChange={(e) =>
+                                updateBiz("templateConfig", {
+                                  ...business.templateConfig,
+                                  retail_cafe_salon: {
+                                    ...retailCfg,
+                                    onlineStore: {
+                                      ...retailCfg.onlineStore!,
+                                      headlineMl: e.target.value,
+                                    },
+                                  },
+                                })
+                              }
+                              className="lang-ml w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                              Delivery &amp; Ordering Note (EN)
+                            </label>
+                            <input
+                              type="text"
+                              value={retailCfg.onlineStore.deliveryNoteEn}
+                              onChange={(e) =>
+                                updateBiz("templateConfig", {
+                                  ...business.templateConfig,
+                                  retail_cafe_salon: {
+                                    ...retailCfg,
+                                    onlineStore: {
+                                      ...retailCfg.onlineStore!,
+                                      deliveryNoteEn: e.target.value,
+                                    },
+                                  },
+                                })
+                              }
+                              placeholder="All-Kerala delivery · Message on WhatsApp to confirm size & stock."
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                              Facebook Page URL (optional)
+                            </label>
+                            <input
+                              type="url"
+                              value={retailCfg.onlineStore.facebookUrl}
+                              onChange={(e) =>
+                                updateBiz("templateConfig", {
+                                  ...business.templateConfig,
+                                  retail_cafe_salon: {
+                                    ...retailCfg,
+                                    onlineStore: {
+                                      ...retailCfg.onlineStore!,
+                                      facebookUrl: e.target.value,
+                                    },
+                                  },
+                                })
+                              }
+                              placeholder="https://facebook.com/..."
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                              YouTube Channel URL (optional)
+                            </label>
+                            <input
+                              type="url"
+                              value={retailCfg.onlineStore.youtubeUrl}
+                              onChange={(e) =>
+                                updateBiz("templateConfig", {
+                                  ...business.templateConfig,
+                                  retail_cafe_salon: {
+                                    ...retailCfg,
+                                    onlineStore: {
+                                      ...retailCfg.onlineStore!,
+                                      youtubeUrl: e.target.value,
+                                    },
+                                  },
+                                })
+                              }
+                              placeholder="https://youtube.com/..."
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                            />
+                          </div>
+                          <div className="flex flex-wrap gap-4 sm:col-span-2">
+                            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                              <input
+                                type="checkbox"
+                                checked={retailCfg.onlineStore.acceptUpi}
+                                onChange={(e) =>
+                                  updateBiz("templateConfig", {
+                                    ...business.templateConfig,
+                                    retail_cafe_salon: {
+                                      ...retailCfg,
+                                      onlineStore: {
+                                        ...retailCfg.onlineStore!,
+                                        acceptUpi: e.target.checked,
+                                      },
+                                    },
+                                  })
+                                }
+                              />
+                              UPI Accepted badge
+                            </label>
+                            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+                              <input
+                                type="checkbox"
+                                checked={retailCfg.onlineStore.acceptCod}
+                                onChange={(e) =>
+                                  updateBiz("templateConfig", {
+                                    ...business.templateConfig,
+                                    retail_cafe_salon: {
+                                      ...retailCfg,
+                                      onlineStore: {
+                                        ...retailCfg.onlineStore!,
+                                        acceptCod: e.target.checked,
+                                      },
+                                    },
+                                  })
+                                }
+                              />
+                              COD Available badge
+                            </label>
+                          </div>
+                          <p className="text-[11px] text-slate-600 sm:col-span-2">
+                            Add products with photos &amp; prices under the <strong>Services</strong> tab.
+                            Each item gets a direct <strong>Order Request</strong> button connecting buyers to your WhatsApp — no payment checkout needed.
+                          </p>
+                        </div>
+                      )}
+                    </div>
                   </>
                 )}
               </div>

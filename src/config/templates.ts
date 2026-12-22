@@ -185,6 +185,17 @@ export function createDefaultTemplateConfig(): TemplateConfig {
       showInstagramCard: true,
       reviewIncentiveNoteEn: "Loved your experience? A 10-second Google review helps our local business grow.",
       reviewIncentiveNoteMl: "സേവനം ഇഷ്ടപ്പെട്ടോ? ഒരു ചെറിയ ഗൂഗിൾ റിവ്യൂ ഞങ്ങളെ വളരെയധികം സഹായിക്കും.",
+      onlineStore: {
+        enabled: false,
+        headlineEn: "Order from our Social Store",
+        headlineMl: "സോഷ്യൽ മീഡിയ സ്റ്റോറിൽ നിന്ന് ഓർഡർ ചെയ്യൂ",
+        deliveryNoteEn: "All-Kerala delivery · Message us on WhatsApp to confirm size, stock & delivery.",
+        deliveryNoteMl: "കേരളമെമ്പാടും ഡെലിവറി · സൈസ്, സ്റ്റോക്ക്, ഡെലിവറി വിവരങ്ങൾ വാട്സ്ആപ്പിൽ ഉറപ്പാക്കാം.",
+        acceptCod: true,
+        acceptUpi: true,
+        facebookUrl: "",
+        youtubeUrl: "",
+      },
     },
   };
 }

@@ -558,6 +558,49 @@ export async function getAdminOverviewAsync(): Promise<{
   };
 }
 
+export interface DirectoryEntry {
+  business: BusinessProfile;
+  serviceKeywords: string[];
+}
+
+export async function listPublishedDirectoryAsync(): Promise<DirectoryEntry[]> {
+  if (!isNeonConfigured()) {
+    const all = localStore.listAllBusinesses().filter((b) => b.isPublished);
+    return all.map((b) => {
+      const bundle = localStore.getBusinessById(b.id);
+      const keywords = (bundle?.services || [])
+        .filter((s) => s.isActive)
+        .map((s) => `${s.nameEn} ${s.nameMl}`.trim())
+        .filter(Boolean);
+      return { business: b, serviceKeywords: keywords };
+    });
+  }
+
+  const sql = getSql();
+  const [bizRows, srvRows] = await Promise.all([
+    sql`SELECT * FROM public.businesses WHERE is_published = true ORDER BY updated_at DESC`,
+    sql`SELECT business_id, name_en, name_ml FROM public.services WHERE is_active = true`,
+  ]);
+
+  const srvMap = new Map<string, string[]>();
+  for (const r of srvRows) {
+    const row = r as Record<string, unknown>;
+    const bid = String(row.business_id);
+    const list = srvMap.get(bid) || [];
+    const text = `${String(row.name_en || "")} ${String(row.name_ml || "")}`.trim();
+    if (text) list.push(text);
+    srvMap.set(bid, list);
+  }
+
+  return bizRows.map((r) => {
+    const business = mapBusinessRow(r as Record<string, unknown>);
+    return {
+      business,
+      serviceKeywords: srvMap.get(business.id) || [],
+    };
+  });
+}
+
 /**
  * Seeds the 3 Thrissur demo profiles into Neon Postgres for a signed-in owner.
  */

@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { QrStudioClient } from "@/components/QrStudioClient";
-import { SITE_CONFIG } from "@/config/site";
 import { getServerSession } from "@/lib/auth";
 import { listOwnerBusinessesAsync } from "@/lib/db";
+import { getRequestBaseUrl } from "@/lib/request-url";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +17,11 @@ export default async function QrStudioPage(context: {
   const active = businesses.find((b) => b.id === bizParam) || businesses[0];
   if (!active) redirect("/onboarding");
 
+  const baseUrl = await getRequestBaseUrl();
   return (
     <QrStudioClient
       business={active}
-      baseUrl={SITE_CONFIG.baseUrl}
+      baseUrl={baseUrl}
       welcome={welcome === "1"}
     />
   );

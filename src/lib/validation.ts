@@ -28,16 +28,41 @@ const optionalImageSchema = z
   .refine((val) => {
     if (!val) return true;
     if (val.startsWith("/uploads/") && !val.includes("..")) return true;
-    if (/^data:image\/(png|jpeg|webp|svg\+xml);/i.test(val)) return true;
+    if (/^data:image\/(png|jpeg|webp);/i.test(val)) return true;
+    if (/^data:image\/svg\+xml;/i.test(val)) {
+      // Allow harmless inline SVG placeholders while blocking script/event payloads
+      const decoded = val.toLowerCase();
+      if (
+        decoded.includes("<script") ||
+        decoded.includes("javascript:") ||
+        decoded.includes("onerror=") ||
+        decoded.includes("onload=") ||
+        decoded.includes("foreignobject")
+      ) {
+        return false;
+      }
+      return true;
+    }
     try {
       const u = new URL(val);
       return u.protocol === "https:" || u.protocol === "http:";
     } catch {
       return false;
     }
-  }, "Invalid image URL")
+  }, "Invalid or unsafe image URL")
   .optional()
   .default("");
+
+const phoneFieldSchema = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(24, `${label} is too long (max 24 characters)`)
+    .refine((val) => {
+      if (val.includes("@")) return false;
+      const digits = val.replace(/\D/g, "");
+      return digits.length >= 10 && digits.length <= 15;
+    }, `${label} must be a valid 10–15 digit phone number (not an email)`);
 
 export const slugSchema = z
   .string()
@@ -99,6 +124,19 @@ export const templateConfigSchema = z.object({
     showInstagramCard: z.boolean().default(true),
     reviewIncentiveNoteEn: z.string().max(200).optional().default(""),
     reviewIncentiveNoteMl: z.string().max(200).optional().default(""),
+    onlineStore: z
+      .object({
+        enabled: z.boolean().default(false),
+        headlineEn: z.string().max(120).default(""),
+        headlineMl: z.string().max(120).default(""),
+        deliveryNoteEn: z.string().max(260).default(""),
+        deliveryNoteMl: z.string().max(260).default(""),
+        acceptCod: z.boolean().default(true),
+        acceptUpi: z.boolean().default(true),
+        facebookUrl: optionalHrefSchema,
+        youtubeUrl: optionalHrefSchema,
+      })
+      .optional(),
   }),
 });
 
@@ -195,8 +233,8 @@ export const onboardingSchema = z.object({
   nameEn: z.string().trim().min(2, "Business name is required").max(120),
   nameMl: z.string().trim().max(120).optional().default(""),
   category: z.string().trim().max(80).optional().default(""),
-  phone: z.string().trim().min(7, "Phone number is required").max(20),
-  whatsapp: z.string().trim().min(7, "WhatsApp number is required").max(20),
+  phone: phoneFieldSchema("Call Phone"),
+  whatsapp: phoneFieldSchema("WhatsApp Number"),
   slug: slugSchema,
   addressEn: z.string().trim().max(260).optional().default(""),
   mapsUrl: optionalHrefSchema,

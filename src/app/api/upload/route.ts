@@ -87,10 +87,7 @@ export async function POST(req: Request) {
       { ok: true, url: `/uploads/${filename}` },
       { headers: { "X-Content-Type-Options": "nosniff" } }
     );
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Upload failed" },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ error: "Upload failed" }, { status: 500 });
   }
 }
